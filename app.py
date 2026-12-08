@@ -7,8 +7,10 @@ Local web server for the Rospatent trademark search.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import sys
+import time
 
 from fastapi import FastAPI, File, Form, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +26,25 @@ from ros_patent_api import DEFAULT_SOURCES, SOURCES, RospatentError, search_imag
 STATIC_DIR = os.path.join(HERE, "static")
 
 LIMITER = asyncio.Semaphore(3)
+
+CACHE_TTL = 600.0
+CACHE_MAX = 200
+_cache: dict[str, tuple[float, dict]] = {}
+
+
+def cache_get(key: str) -> dict | None:
+    """Return a cached response if it is still fresh."""
+    entry = _cache.get(key)
+    if entry and time.monotonic() - entry[0] < CACHE_TTL:
+        return entry[1]
+    _cache.pop(key, None)
+    return None
+
+
+def cache_put(key: str, value: dict) -> None:
+    if len(_cache) >= CACHE_MAX:
+        _cache.clear()
+    _cache[key] = (time.monotonic(), value)
 
 app = FastAPI(title="Trademark search", version="1.0.0")
 app.add_middleware(
@@ -49,12 +70,20 @@ async def letter(
     size: int = Query(10, ge=1, le=50),
     sources: list[str] | None = Query(None),
 ):
+    chosen = sources or DEFAULT_SOURCES
+    key = "letter:%s:%s:%d:%d:%s" % (q.strip().lower(), kind, page, size, ",".join(sorted(chosen)))
+    cached = cache_get(key)
+    if cached is not None:
+        return JSONResponse(cached)
+
     try:
         async with LIMITER:
             result = await search_text(
-                q, kind=kind, sources=sources or DEFAULT_SOURCES, page=page, size=size
+                q, kind=kind, sources=chosen, page=page, size=size
             )
-        return JSONResponse(result.to_dict())
+        payload = result.to_dict()
+        cache_put(key, payload)
+        return JSONResponse(payload)
     except (RospatentError, ValueError) as exc:
         return _fail(exc)
 
@@ -68,18 +97,31 @@ async def image(
     data_sources: list[str] | None = Form(None),
 ):
     kind = "designs" if search_kind_id == "dgn_image" else "trademarks"
+    chosen = data_sources or DEFAULT_SOURCES
     try:
         raw = await file.read()
+    except Exception as exc:
+        return _fail(ValueError(str(exc)))
+
+    digest = hashlib.sha256(raw).hexdigest()
+    key = "image:%s:%s:%d:%d:%s" % (digest, kind, page, size, ",".join(sorted(chosen)))
+    cached = cache_get(key)
+    if cached is not None:
+        return JSONResponse(cached)
+
+    try:
         async with LIMITER:
             result = await search_image(
                 raw,
                 filename=file.filename or "image.png",
                 kind=kind,
-                sources=data_sources or DEFAULT_SOURCES,
+                sources=chosen,
                 page=page,
                 size=size,
             )
-        return JSONResponse(result.to_dict())
+        payload = result.to_dict()
+        cache_put(key, payload)
+        return JSONResponse(payload)
     except (RospatentError, ValueError) as exc:
         return _fail(exc)
 
