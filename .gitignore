@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Секреты и локальные настройки
+.env
+.env.*
+
+# Данные поиска — не публикуем
+data/
+dump/
+exports/
+*.csv
+*.xlsx
+
+# Служебное
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
