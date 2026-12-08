@@ -4,8 +4,6 @@
 
 **Поиск по реестру Роспатента — по названию бренда и по логотипу.**
 
-Интерфейс работает на вашей машине, поиск выполняется на серверах Роспатента.
-
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-4-010101?style=flat-square&logo=socket.io&logoColor=white)](https://socket.io/)
 [![License](https://img.shields.io/badge/License-MIT-3DA639?style=flat-square)](LICENSE)
