@@ -1,62 +1,81 @@
+<div align="center">
+
 # ТЗ · поиск товарных знаков
 
-Локальный поиск по реестру Роспатента: по названию бренда и по изображению логотипа.
+**Локальный поиск по реестру Роспатента — по названию бренда и по логотипу.**
 
-Один Python-файл с клиентом, один с сервером, одна страница интерфейса.
+Один файл с клиентом, один с сервером, одна страница интерфейса.<br>
+Без токенов, без сборки, без зависимостей на фронтенде.
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![License](https://img.shields.io/badge/License-MIT-3DA639?style=flat-square)](LICENSE)
+![Token](https://img.shields.io/badge/API%20token-not%20required-f2c14e?style=flat-square)
+
+</div>
 
 ---
 
-## Быстрый старт
+## ✨ Возможности
+
+| | |
+|---|---|
+| 🔤 **Словесный поиск** | нечёткое `fuzzy` или точное `match` совпадение |
+| 🖼 **Поиск по изображению** | загрузка или перетаскивание, поиск визуально похожих обозначений |
+| 🗂 **Наборы данных** | товарные знаки РФ, общеизвестные, международные |
+| 🃏 **Карточки результата** | изображение знака, номер, статус, правообладатель, классы МКТУ, ссылка в ФИПС |
+| 📄 **Пагинация** | первая / назад / вперёд / последняя, переход по номеру страницы |
+| ⚡ **Кэш на 10 минут** | одинаковые запросы не тратят дневной лимит |
+| 🪶 **Ноль сборки** | интерфейс — один HTML-файл |
+
+## 🚀 Быстрый старт
 
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
 
-Открыть **http://127.0.0.1:8731**
+Открыть **[http://127.0.0.1:8731](http://127.0.0.1:8731)**
 
-Или двойным кликом по `start.bat` — он поставит сервер и откроет браузер.
+> [!TIP]
+> На Windows проще двойным кликом по **`start.bat`** — он сам поставит зависимости и откроет браузер.
 
----
+## 🧠 Как это работает
 
-## Что умеет
+Сайт Роспатента — SPA, которая ищет не по HTTP, а через **Socket.IO поверх WebSocket**.
+Проект говорит на том же протоколе, поэтому доступны оба вида поиска, включая картинки.
 
-| Поиск | Параметры |
-|---|---|
-| **Словесный** | нечёткий `fuzzy` / точный `match`, наборы данных, страница, размер страницы |
-| **По изображению** | товарные знаки `tmk_image` / промышленные образцы `dgn_image` |
+```mermaid
+sequenceDiagram
+    participant C as Клиент
+    participant S as searchplatform
 
-Наборы данных: `trademarks`, `known_trademarks`, `international_trademarks`.
-
----
-
-## Как это работает
-
-Сайт Роспатента — SPA, которая ходит в поиск не по HTTP, а через
-**Socket.IO поверх WebSocket**. Мы используем тот же канал, поэтому доступны
-оба вида поиска, включая поиск по картинке.
-
-```
-1. connect   wss://searchplatform.rospatent.gov.ru/socket.io/?EIO=4&transport=websocket
-2. recv     0{"sid": ...}
-3. send     40/search,
-   recv     40/search,{"sid": ...}
-4. send     42/search,["send_task", payload]
-5. recv     42/search,["send_results", {...}]
-6. ping     recv 2  →  send 3
+    C->>S: connect wss://…/socket.io/?EIO=4&transport=websocket
+    S-->>C: 0{"sid": …}
+    C->>S: 40/search,
+    S-->>C: 40/search,{"sid": …}
+    C->>S: 42/search,["send_task", payload]
+    S-->>C: 42/search,["send_results", {…}]
+    Note over C,S: сервер шлёт "2" → клиент отвечает "3"
 ```
 
-`payload` — обычный HTTP-запрос, который сервер выполняет за нас:
+<details>
+<summary><b>Payload запроса</b> — обычный HTTP-запрос, который сервер выполняет за нас</summary>
+
+<br>
 
 ```json
 {
   "method": "POST",
   "service_name": "esi-search",
   "service_path": "/api/v1/search",
-  "params": {"page": 1, "size": 10},
+  "params": { "page": 1, "size": 10 },
   "data": {
     "query": {
-      "data": {"search_query": "ромашка", "parameters": {"search_kind_id": "fuzzy"}},
+      "data": {
+        "search_query": "ромашка",
+        "parameters": { "search_kind_id": "fuzzy" }
+      },
       "type": "search_letter"
     },
     "filter": {},
@@ -66,91 +85,92 @@ python app.py
 }
 ```
 
-**Поле `info` обязательно.** Это base64 от строки
-`<ip>;<id>-<фамилия>-<имя>-<email>-<орг>`. Без него сервер отвечает
-«уменьшите размер запроса». Для анонимного клиента поля пользователя — `undefined`.
+</details>
 
-Для картинки меняется только `query`:
+<details>
+<summary><b>Поиск по изображению</b> — меняется только <code>query</code></summary>
+
+<br>
 
 ```json
 {
   "data": {
     "search_kind_id": "tmk_image",
     "data_sources": ["trademarks"],
-    "images": [{"file": "<base64>", "file_name": "logo.png", "bbox": []}],
+    "images": [{ "file": "<base64>", "file_name": "logo.png", "bbox": [] }],
     "primary": 0
   },
   "type": "search_image"
 }
 ```
 
----
+</details>
 
-## API клиента
+> [!IMPORTANT]
+> Поле `info` обязательно. Это base64 от строки `<ip>;<id>-<фамилия>-<имя>-<email>-<орг>`.
+> Без него сервер отвечает «уменьшите размер запроса». Для анонимного клиента поля пользователя — `undefined`.
+
+## 🐍 Python API
 
 ```python
 from ros_patent_api import search_text, search_image
 
-res = search_text("ромашка", kind="fuzzy")     # или kind="match"
-res.total        # 317
-res.page, res.pages, res.per_page
-res.items[0]["appl_number"]        # номер заявки
-res.items[0]["holders"]            # правообладатель
-res.items[0]["files"][0]["file_url"]
+res = search_text("ромашка", kind="fuzzy")        # или kind="match"
+res.total, res.page, res.pages, res.per_page
+res.items[0]["appl_number"]                       # номер заявки
+res.items[0]["holders"]                           # правообладатель
 
 with open("logo.png", "rb") as f:
     res = search_image(f.read(), kind="trademarks")   # или kind="designs"
+```
 
-# синхронные версии для скриптов
+Всё асинхронное из коробки. Для скриптов — синхронные обёртки:
+
+```python
 from ros_patent_api import search_text_sync
 res = search_text_sync("ромашка", size=50)
 ```
 
-Всё асинхронное из коробки; `search_text_sync` / `search_image_sync` — обёртки.
+## 🗺 Эндпоинты
 
----
+| Метод | Путь | Назначение |
+|:-----:|------|------------|
+| `GET` | `/search/letter?q=…&kind=fuzzy&page=1&size=10&sources=trademarks` | словесный поиск |
+| `POST` | `/search/image` — multipart: `file`, `search_kind_id` | поиск по картинке |
+| `GET` | `/api/health` | проверка сервера |
 
-## Структура
+## 📁 Структура
 
 ```
 .
-├── ros_patent_api.py     # клиент: протокол, запросы, результат
-├── app.py                # HTTP-сервер и два эндпоинта
-├── static/index.html     # интерфейс (без сборки и зависимостей)
+├── ros_patent_api.py     клиент: протокол, запросы, результат
+├── app.py                HTTP-сервер и два эндпоинта
+├── static/index.html     интерфейс
 ├── requirements.txt
-└── start.bat             # запуск в один клик
+└── start.bat             запуск в один клик
 ```
 
-Эндпоинты:
+## ⚠️ Ограничения
 
-| Метод | Путь | Назначение |
-|---|---|---|
-| `GET` | `/search/letter?q=…&kind=fuzzy&page=1&size=10&sources=trademarks` | словесный поиск |
-| `POST` | `/search/image` (multipart: `file`, `search_kind_id`) | поиск по картинке |
-| `GET` | `/api/health` | проверка сервера |
-
----
-
-## Ограничения
-
-- Только `127.0.0.1` — наружу не открывается.
+- Слушает только `127.0.0.1` — наружу не открывается.
 - Канал недокументированный: при обновлении сайта протокол может измениться.
-- Не более трёх одновременных запросов (`LIMITER` в `app.py`).
-- Роспатент даёт **100 запросов в сутки** с одного IP. При превышении сервер
-  возвращает «Вы превысили максимально допустимое значение 100 запросов в сутки».
-  Поэтому одинаковые запросы кэшируются на 10 минут (`CACHE_TTL` в `app.py`).
-- Часть старых регистраций в реестре без оцифрованного изображения — это данные,
-  а не ошибка.
+- Не больше трёх одновременных запросов (`LIMITER` в `app.py`).
+- **100 запросов в сутки** с одного IP. При превышении сервер вернёт
+  «Вы превысили максимально допустимое значение 100 запросов в сутки».
+- Часть старых регистраций в реестре без оцифрованного изображения — это данные, а не ошибка.
+
+> [!WARNING]
+> Проект не связан с ФИПС и Роспатентом. Предназначен для точечных запросов
+> и ознакомительных целей, **не для массовой выгрузки реестра**. Данные реестра
+> могут содержать персональные данные — не сохраняйте и не распространяйте
+> выгрузки. Ответственность за использование — на пользователе.
 
 ---
 
-## Правовое положение
+<div align="center">
 
-Проект не связан с ФИПС и Роспатентом. Предназначен для точечных запросов
-и ознакомительных целей, **не для массовой выгрузки реестра**. Публикуемые
-данные реестра могут содержать персональные данные — не сохраняйте и не
-распространяйте выгрузки. Ответственность за использование — на пользователе.
-
----
+[![MIT](https://img.shields.io/badge/license-MIT-3DA639?style=for-the-badge)](LICENSE)
 
 MIT © [kodurd](https://github.com/kodurd)
+
+</div>
