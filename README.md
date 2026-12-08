@@ -2,13 +2,12 @@
 
 # ТЗ · поиск товарных знаков
 
-**Локальный поиск по реестру Роспатента — по названию бренда и по логотипу.**
+**Поиск по реестру Роспатента — по названию бренда и по логотипу.**
 
-Один файл с клиентом, один с сервером, одна страница интерфейса.<br>
-Без токенов, без сборки, без зависимостей на фронтенде.
+Интерфейс работает на вашей машине, поиск выполняется на серверах Роспатента.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-4-010101?style=flat-square&logo=socket.io&logoColor=white)](https://socket.io/)
 [![License](https://img.shields.io/badge/License-MIT-3DA639?style=flat-square)](LICENSE)
 ![Token](https://img.shields.io/badge/API%20token-not%20required-f2c14e?style=flat-square)
 
